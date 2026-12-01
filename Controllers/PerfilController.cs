@@ -78,6 +78,11 @@ namespace SecretParty.Controllers
             var usuario = await ObtenerUsuarioActual();
             if (usuario == null) return RedirectToAction("Login", "Cuenta");
 
+            // Sin espacios sobrantes al principio o al final ("epix " -> "epix")
+            model.NombreUsuario = model.NombreUsuario?.Trim() ?? "";
+            model.Descripcion = model.Descripcion?.Trim();
+            model.Instagram = model.Instagram?.Trim();
+
             // VALIDACIÓN EN EL BACK-END: nadie puede cambiarse la fecha para quedar menor de 18
             var errorEdad = Edad.Validar(model.FechaNacimiento);
             if (errorEdad != null)

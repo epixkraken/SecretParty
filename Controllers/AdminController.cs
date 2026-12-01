@@ -177,6 +177,10 @@ namespace SecretParty.Controllers
             var usuario = await _db.Usuarios.FindAsync(model.Id);
             if (usuario == null || usuario.EsAdmin) return NotFound();
 
+            // Sin espacios sobrantes al principio o al final
+            model.NombreUsuario = model.NombreUsuario?.Trim() ?? "";
+            model.Email = model.Email?.Trim() ?? "";
+
             // VALIDACIÓN EN EL BACK-END del dato sensible: ni el admin puede guardar un menor de 18
             var errorEdad = Edad.Validar(model.FechaNacimiento);
             if (errorEdad != null)

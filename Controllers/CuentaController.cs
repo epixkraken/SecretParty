@@ -32,6 +32,12 @@ namespace SecretParty.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Registro(RegistroViewModel model)
         {
+            // Trim() borra los espacios del principio y del final que se escriben sin querer:
+            // "epix " se guarda como "epix". Los espacios del medio ("chloe moss") se quedan.
+            // (La contraseña NO se toca: ahí un espacio puede ser parte de la clave a propósito.)
+            model.NombreUsuario = model.NombreUsuario?.Trim() ?? "";
+            model.Email = model.Email?.Trim() ?? "";
+
             // VALIDACIÓN EN EL BACK-END del dato sensible: solo mayores de 18
             var errorEdad = Edad.Validar(model.FechaNacimiento);
             if (errorEdad != null)
@@ -84,6 +90,8 @@ namespace SecretParty.Controllers
         {
             if (!ModelState.IsValid) return View(model);
 
+            // Si al copiar y pegar el correo se coló un espacio, igual te deja entrar
+            model.Email = model.Email.Trim();
             var usuario = await _db.Usuarios.FirstOrDefaultAsync(u => u.Email == model.Email);
 
             if (usuario == null ||
