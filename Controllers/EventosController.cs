@@ -15,12 +15,14 @@ namespace SecretParty.Controllers
         private readonly AppDbContext _db;
         private readonly AlmacenFotos _fotos;
         private readonly BuscadorCanciones _canciones;
+        private readonly Avisos _avisos;
 
-        public EventosController(AppDbContext db, AlmacenFotos fotos, BuscadorCanciones canciones)
+        public EventosController(AppDbContext db, AlmacenFotos fotos, BuscadorCanciones canciones, Avisos avisos)
         {
             _db = db;
             _fotos = fotos;
             _canciones = canciones;
+            _avisos = avisos;
         }
 
         // El Id de quien está usando la app, sacado de la cookie (nunca de la URL)
@@ -28,8 +30,55 @@ namespace SecretParty.Controllers
         private bool SoyAdmin => User.IsInRole("Admin");
 
         // ================= EXPLORAR =================
-        // GET: /Eventos?buscar=karaoke&tipo=privado
-        public async Task<IActionResult> Index(string? buscar, string? tipo)
+        // De a cuántos hangs se muestran (una fila de la cuadrícula en compu)
+        public const int PorPagina = 3;
+
+        // GET: /Eventos?buscar=karaoke&tipo=privado&cantidad=6
+        // cantidad = cuántos mostrar. Sin JavaScript, "Cargar más" es un link que pide cantidad + 3.
+        public async Task<IActionResult> Index(string? buscar, string? tipo, int cantidad = PorPagina)
+        {
+            var consulta = ConsultaExplorar(buscar, tipo);
+            var miId = MiId;
+
+            // El ADMIN ve todos (modera); los usuarios, de 3 en 3
+            if (SoyAdmin)
+            {
+                return View(new ExplorarViewModel
+                {
+                    Buscar = buscar,
+                    Tipo = tipo,
+                    Eventos = await ATarjetas(consulta).ToListAsync()
+                });
+            }
+
+            cantidad = Math.Clamp(cantidad, PorPagina, 60);
+            var total = await consulta.CountAsync();
+            return View(new ExplorarViewModel
+            {
+                Buscar = buscar,
+                Tipo = tipo,
+                Total = total,
+                Eventos = await ATarjetas(consulta.Take(cantidad)).ToListAsync(),
+                Descartados = await _db.Descartes.CountAsync(d => d.UsuarioId == miId)
+            });
+        }
+
+        // GET: /Eventos/Mas?saltar=3&buscar=...&tipo=...
+        // Lo llama el botón "Cargar más" (explorar.js): devuelve SOLO el HTML de las 3 tarjetas siguientes,
+        // que el JavaScript pega al final de la cuadrícula. Así no se recarga toda la página.
+        // saltar = cuántas tarjetas hay ya en pantalla. Como las descartadas y las que te gustaron
+        // ya no entran en la consulta, contar las que quedan en pantalla da el punto exacto donde seguir.
+        public async Task<IActionResult> Mas(string? buscar, string? tipo, int saltar)
+        {
+            if (SoyAdmin) return BadRequest();
+            var lista = await ATarjetas(ConsultaExplorar(buscar, tipo).Skip(Math.Max(0, saltar)).Take(PorPagina)).ToListAsync();
+            ViewData["Buscar"] = buscar;
+            ViewData["Tipo"] = tipo;
+            return PartialView("_CartasHang", lista);
+        }
+
+        // La consulta de Explorar, compartida por Index y Mas
+        private IQueryable<Evento> ConsultaExplorar(string? buscar, string? tipo)
         {
             var ahora = Fechas.Ahora;
 
@@ -47,16 +96,56 @@ namespace SecretParty.Controllers
             if (tipo == "publico") consulta = consulta.Where(e => e.EsPublico);
             else if (tipo == "privado") consulta = consulta.Where(e => !e.EsPublico);
 
-            // Los oficiales de Secret Party van primero; después, el más próximo
-            consulta = consulta.OrderByDescending(e => e.EsOficial).ThenBy(e => e.FechaHora);
-
-            return View(new ExplorarViewModel
+            // Usuarios normales: solo salen los hangs que todavía no "viste":
+            // ni los tuyos, ni a los que ya pediste entrar (❤️), ni los que descartaste (❌).
+            // El admin ve todos, porque él modera, no se apunta.
+            if (!SoyAdmin)
             {
-                Buscar = buscar,
-                Tipo = tipo,
-                Eventos = await ATarjetas(consulta).ToListAsync()
-            });
+                var miId = MiId;
+                consulta = consulta.Where(e => e.AnfitrionId != miId
+                    && !e.Solicitudes.Any(s => s.UsuarioId == miId)
+                    && !_db.Descartes.Any(d => d.EventoId == e.Id && d.UsuarioId == miId));
+            }
+
+            // Los oficiales de Secret Party van primero; después, el más próximo; el Id desempata
+            // (un orden FIJO es necesario para que "Cargar más" no repita ni salte hangs).
+            return consulta.Include(e => e.Anfitrion)
+                .OrderByDescending(e => e.EsOficial).ThenBy(e => e.FechaHora).ThenBy(e => e.Id);
         }
+
+        // ================= ❌ NO ME INTERESA =================
+        // POST: /Eventos/Descartar/5
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Descartar(int id, string? buscar, string? tipo)
+        {
+            var miId = MiId;
+            // Solo si el evento existe y no estaba descartado ya (el índice único también lo protege)
+            if (await _db.Eventos.AnyAsync(e => e.Id == id)
+                && !await _db.Descartes.AnyAsync(d => d.EventoId == id && d.UsuarioId == miId))
+            {
+                _db.Descartes.Add(new Descarte { EventoId = id, UsuarioId = miId, Fecha = Fechas.Ahora });
+                await _db.SaveChangesAsync();
+            }
+
+            // Si lo pidió el JavaScript (la tarjeta se va volando), respondemos JSON; si no, volvemos a Explorar
+            if (EsFetch) return Json(new { ok = true });
+            return RedirectToAction(nameof(Index), new { buscar, tipo });
+        }
+
+        // POST: /Eventos/VolverAVer  -> borra mis descartes: los hangs vuelven a salir en Explorar
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> VolverAVer()
+        {
+            var miId = MiId;
+            await _db.Descartes.Where(d => d.UsuarioId == miId).ExecuteDeleteAsync();
+            TempData["Mensaje"] = "Listo, vuelven a salir los hangs que habías descartado.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        // true si la petición la hizo nuestro JavaScript con fetch (explorar.js manda esta cabecera)
+        private bool EsFetch => Request.Headers["X-Requested-With"] == "fetch";
 
         // ================= MAPA: "¿qué pasa cerca?" =================
         // GET: /Eventos/Mapa
@@ -250,6 +339,10 @@ namespace SecretParty.Controllers
             if (!ModelState.IsValid) return View("Formulario", model);
 
             var eraPrivado = !evento.EsPublico;
+
+            // Si cambió la fecha, el recordatorio por correo se vuelve a mandar para la fecha nueva
+            if (model.FechaHora != evento.FechaHora) evento.RecordatorioEnviado = false;
+
             CopiarDatos(model, evento);
 
             if (model.Foto != null)
@@ -269,11 +362,15 @@ namespace SecretParty.Controllers
             {
                 var libres = evento.Cupo - aceptados;
                 var esperando = await _db.Solicitudes
+                    .Include(s => s.Usuario)
                     .Where(s => s.EventoId == evento.Id && s.Estado == EstadoSolicitud.Pendiente)
                     .OrderBy(s => s.Fecha)
                     .Take(Math.Max(0, libres))
                     .ToListAsync();
                 foreach (var s in esperando) s.Estado = EstadoSolicitud.Aceptada;
+
+                await _db.SaveChangesAsync();
+                foreach (var s in esperando) _avisos.Aceptado(evento, s.Usuario!); // correo: "¡estás dentro!"
             }
 
             await _db.SaveChangesAsync();
@@ -292,6 +389,13 @@ namespace SecretParty.Controllers
 
             evento.Estado = EstadoEvento.Cancelado;
             await _db.SaveChangesAsync();
+
+            // Correo a todos los que iban o estaban esperando respuesta
+            var avisar = await _db.Solicitudes
+                .Where(s => s.EventoId == id && s.Estado != EstadoSolicitud.Rechazada)
+                .Select(s => s.Usuario!)
+                .ToListAsync();
+            foreach (var u in avisar) _avisos.Cancelado(evento, u);
             TempData["Mensaje"] = "Cancelaste el hang. Tus invitados lo verán como cancelado.";
             return RedirectToAction(nameof(Detalle), new { id });
         }
@@ -316,7 +420,8 @@ namespace SecretParty.Controllers
         // Aquí está la regla PÚBLICO vs PRIVADO.
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> QuieroIr(int id, string? mensaje)
+        // desdeExplorar = viene del ❤️ de Explorar (modo Tinder): al terminar volvemos a Explorar, no al detalle
+        public async Task<IActionResult> QuieroIr(int id, string? mensaje, bool desdeExplorar = false, string? buscar = null, string? tipo = null)
         {
             var miId = MiId;
             var evento = await _db.Eventos.FindAsync(id);
@@ -335,8 +440,11 @@ namespace SecretParty.Controllers
 
             if (error != null)
             {
+                if (EsFetch) return Json(new { ok = false, mensaje = error });
                 TempData["Mensaje"] = error;
-                return RedirectToAction(nameof(Detalle), new { id });
+                return desdeExplorar
+                    ? RedirectToAction(nameof(Index), new { buscar, tipo })
+                    : RedirectToAction(nameof(Detalle), new { id });
             }
 
             mensaje = mensaje?.Trim();
@@ -366,10 +474,24 @@ namespace SecretParty.Controllers
             }
             await _db.SaveChangesAsync();
 
-            TempData["Mensaje"] = evento.EsPublico
+            // Correo al anfitrión. Avisos solo lo deja en la cola: esta petición no espera a Gmail.
+            var anfitrion = await _db.Usuarios.FindAsync(evento.AnfitrionId);
+            var yo = await _db.Usuarios.FindAsync(miId);
+            if (anfitrion != null && yo != null)
+            {
+                if (evento.EsPublico) _avisos.NuevoInvitado(evento, anfitrion, yo);
+                else _avisos.NuevaSolicitud(evento, anfitrion, yo, mensaje);
+            }
+
+            var exito = evento.EsPublico
                 ? "¡Estás dentro! 🎉 Ya puedes ver la dirección."
                 : "Solicitud enviada 💌 Cuando el anfitrión te acepte, verás la dirección.";
-            return RedirectToAction(nameof(Detalle), new { id });
+            if (EsFetch) return Json(new { ok = true, mensaje = exito });
+
+            TempData["Mensaje"] = exito;
+            return desdeExplorar
+                ? RedirectToAction(nameof(Index), new { buscar, tipo })
+                : RedirectToAction(nameof(Detalle), new { id });
         }
 
         // POST: /Eventos/YaNoVoy/5  -> retira mi solicitud (pendiente o aceptada)
@@ -452,6 +574,10 @@ namespace SecretParty.Controllers
                     TempData["Mensaje"] = $"Rechazaste a {solicitud.Usuario!.NombreUsuario}.";
                 }
                 await _db.SaveChangesAsync();
+
+                // Correo "¡estás dentro!" (con la dirección), solo si de verdad quedó aceptada
+                if (solicitud.Estado == EstadoSolicitud.Aceptada)
+                    _avisos.Aceptado(solicitud.Evento, solicitud.Usuario!);
             }
 
             return volverAlEvento

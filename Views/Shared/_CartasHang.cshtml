@@ -1,0 +1,6 @@
+@model List<EventoTarjeta>
+@* Varias tarjetas seguidas. Es lo que devuelve /Eventos/Mas para el botón "Cargar más". *@
+@foreach (var t in Model)
+{
+    <partial name="_CartaHang" model="t" />
+}

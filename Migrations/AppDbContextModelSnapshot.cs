@@ -50,6 +50,31 @@ namespace SecretParty.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SecretParty.Models.Descarte", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("EventoId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("Fecha")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EventoId");
+
+                    b.HasIndex("UsuarioId", "EventoId")
+                        .IsUnique();
+
+                    b.ToTable("Descartes");
+                });
+
             modelBuilder.Entity("SecretParty.Models.Evento", b =>
                 {
                     b.Property<int>("Id")
@@ -104,6 +129,9 @@ namespace SecretParty.Migrations
 
                     b.Property<string>("FotoPortada")
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("RecordatorioEnviado")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("Titulo")
                         .IsRequired()
@@ -392,6 +420,25 @@ namespace SecretParty.Migrations
                         .IsUnique();
 
                     b.ToTable("Usuarios");
+                });
+
+            modelBuilder.Entity("SecretParty.Models.Descarte", b =>
+                {
+                    b.HasOne("SecretParty.Models.Evento", "Evento")
+                        .WithMany()
+                        .HasForeignKey("EventoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SecretParty.Models.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Evento");
+
+                    b.Navigation("Usuario");
                 });
 
             modelBuilder.Entity("SecretParty.Models.Evento", b =>

@@ -1,7 +1,12 @@
 @model ExplorarViewModel
 @{
     ViewData["Title"] = "Explorar";
-    ViewData["Ancho"] = "pantalla-ancha";
+    var esAdmin = User.IsInRole("Admin");
+    // Los usuarios ven 3 tarjetas por fila en compu: necesitan una pantalla más ancha
+    ViewData["Ancho"] = esAdmin ? "pantalla-ancha" : "pantalla-ancha pantalla-explorar";
+    // Las tarjetas (partial _CartaHang) leen los filtros de aquí
+    ViewData["Buscar"] = Model.Buscar;
+    ViewData["Tipo"] = Model.Tipo;
 }
 
 <h1 class="titulo">Find the <em>party</em></h1>
@@ -23,20 +28,66 @@
     </div>
 </form>
 
-@if (Model.Eventos.Count == 0)
+@if (esAdmin)
 {
-    <section class="tarjeta vacio">
-        <partial name="_Icono" model='"fiesta"' />
-        <p>No hay hangs @(string.IsNullOrEmpty(Model.Buscar) ? "próximos" : $"con \"{Model.Buscar}\"") todavía.</p>
-        <a asp-action="Crear" class="boton boton-lila boton-chico">Organiza uno</a>
-    </section>
+    @* El ADMIN modera: ve todos los hangs, sin botones de ❌ / ❤️ *@
+    @if (Model.Eventos.Count == 0)
+    {
+        <section class="tarjeta vacio">
+            <partial name="_Icono" model='"fiesta"' />
+            <p>No hay hangs @(string.IsNullOrEmpty(Model.Buscar) ? "próximos" : $"con \"{Model.Buscar}\"") todavía.</p>
+            <a asp-action="Crear" class="boton boton-lila boton-chico">Organiza uno</a>
+        </section>
+    }
+    else
+    {
+        <div class="grilla-eventos">
+            @foreach (var t in Model.Eventos)
+            {
+                <partial name="_TarjetaEvento" model="t" />
+            }
+        </div>
+    }
 }
 else
 {
-    <div class="grilla-eventos">
+    @* USUARIOS: cuadrícula de 3 en 3 con ❌ y ❤️ en cada tarjeta, y "Cargar más" abajo.
+       data-total = cuántos hangs hay en total; explorar.js lo usa para saber si quedan más. *@
+    <p class="mazo-cuenta" id="mazo-cuenta" hidden="@(Model.Total == 0)">@Model.Total @(Model.Total == 1 ? "hang por ver" : "hangs por ver")</p>
+
+    <div class="grilla-cartas" id="mazo" data-total="@Model.Total"
+         data-mas-url="@Url.Action("Mas", new { buscar = Model.Buscar, tipo = Model.Tipo })">
         @foreach (var t in Model.Eventos)
         {
-            <partial name="_TarjetaEvento" model="t" />
+            <partial name="_CartaHang" model="t" />
         }
     </div>
+
+    <p class="aviso" id="mazo-aviso" role="status" hidden></p>
+
+    @* Sin JavaScript es un link normal que pide 3 más; con JavaScript las trae sin recargar *@
+    <div class="cargar-mas" id="cargar-mas" hidden="@(!Model.HayMas)">
+        <a asp-action="Index" asp-route-buscar="@Model.Buscar" asp-route-tipo="@Model.Tipo"
+           asp-route-cantidad="@(Model.Eventos.Count + EventosController.PorPagina)"
+           class="boton boton-lila boton-cargar" id="boton-cargar">
+            <partial name="_Icono" model='"mas"' /> Cargar más
+        </a>
+    </div>
+
+    @* Se muestra cuando no queda ninguna tarjeta (desde el servidor, o cuando el JS saca la última) *@
+    <section class="tarjeta vacio" id="mazo-vacio" hidden="@(Model.Total > 0)">
+        <partial name="_Icono" model='"fiesta"' />
+        <p>@(string.IsNullOrEmpty(Model.Buscar) ? "¡Ya viste todos los hangs!" : $"No quedan hangs con \"{Model.Buscar}\".")</p>
+        <div class="acciones acciones-izquierda">
+            <a asp-action="MisHangs" class="boton boton-lila boton-chico">Ver My Hangs</a>
+            <a asp-action="Crear" class="boton boton-verde boton-chico">Organiza uno</a>
+        </div>
+        <form asp-action="VolverAVer" method="post" id="form-volver" hidden="@(Model.Descartados == 0 && Model.Total == 0)">
+            <button type="submit" class="link-texto boton-link">Volver a ver los que descarté</button>
+        </form>
+    </section>
+}
+
+@section Scripts {
+    <script src="~/js/explorar.js" asp-append-version="true"></script>
 }

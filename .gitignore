@@ -490,3 +490,8 @@ $RECYCLE.BIN/
 *.db
 *.db-shm
 *.db-wal
+# Claves del correo (Gmail): NUNCA a GitHub
+appsettings.Secretos.json
+
+# Correos de prueba guardados como .html cuando el correo no está configurado
+correos-de-prueba/

@@ -15,11 +15,13 @@ namespace SecretParty.Controllers
         private readonly AppDbContext _db;
         private readonly PasswordHasher<Usuario> _hasher = new();
         private readonly Rastreador _rastreador;
+        private readonly Avisos _avisos;
 
-        public CuentaController(AppDbContext db, Rastreador rastreador)
+        public CuentaController(AppDbContext db, Rastreador rastreador, Avisos avisos)
         {
             _db = db;
             _rastreador = rastreador;
+            _avisos = avisos;
         }
 
         // ---------- REGISTRO ----------
@@ -59,6 +61,10 @@ namespace SecretParty.Controllers
 
             _db.Usuarios.Add(usuario);
             await _db.SaveChangesAsync();
+
+            // Correo de bienvenida. Solo se deja en la cola: el registro no espera a Gmail.
+            // Si el correo no existe, Gmail lo rebota después y la app ni se entera (no da error).
+            _avisos.Bienvenida(usuario);
 
             await IniciarSesion(usuario);
             // recien se registro y le lleva a crear su nueva cuenta 

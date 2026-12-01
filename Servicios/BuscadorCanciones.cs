@@ -1,4 +1,6 @@
 using System.Text.Json;
+using Microsoft.Extensions.Caching.Memory;
+using SecretParty.Models;
 
 namespace SecretParty.Servicios
 {
@@ -13,26 +15,70 @@ namespace SecretParty.Servicios
     // ¿Por qué la llamamos desde el SERVIDOR y no desde el JavaScript?
     //   1. Así podemos usar Retry + Fallback + trazas (Resiliencia), igual que el resto de la app.
     //   2. El navegador solo habla con NUESTRO servidor (no depende de que Apple permita CORS).
+    //
+    // CACHÉ (el tercer patrón del paper): si alguien ya buscó "bad bunny" hace poco,
+    // la respuesta sale de la MEMORIA del servidor y no vamos hasta Apple.
+    //   cache HIT  -> el dato estaba guardado: respuesta inmediata, iTunes ni se entera.
+    //   cache MISS -> no estaba: vamos a iTunes y guardamos el resultado para la próxima.
+    // En las trazas se ve igual que en el paper: un hit es solo "CacheCanciones";
+    // un miss es "CacheCanciones" y DESPUÉS una llamada a "iTunes".
     public class BuscadorCanciones
     {
+        // Cuánto vive una búsqueda en la caché. Las canciones casi no cambian, así que 30 min está bien.
+        public static readonly TimeSpan DuracionCache = TimeSpan.FromMinutes(30);
+
         private readonly HttpClient _http;
         private readonly Resiliencia _resiliencia;
+        private readonly IMemoryCache _cache;
+        private readonly Rastreador _rastreador;
 
-        public BuscadorCanciones(HttpClient http, Resiliencia resiliencia)
+        public BuscadorCanciones(HttpClient http, Resiliencia resiliencia, IMemoryCache cache, Rastreador rastreador)
         {
             _http = http;
             _resiliencia = resiliencia;
+            _cache = cache;
+            _rastreador = rastreador;
         }
 
         public async Task<List<Cancion>> Buscar(string texto)
         {
+            // La clave ignora mayúsculas y espacios de más: "Bad Bunny " y "bad bunny" son la misma búsqueda
+            var clave = "canciones:" + string.Join(' ', texto.ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries));
+
+            // 1. ¿Está en la caché?  -> CACHE HIT
+            if (_cache.TryGetValue(clave, out List<Cancion>? guardadas) && guardadas != null)
+            {
+                await _rastreador.RegistrarAsync("BuscarCancion", "CacheCanciones", ResultadoTraza.Exito, "hit");
+                return guardadas;
+            }
+
+            // 2. No está -> CACHE MISS: lo anotamos y vamos a iTunes
+            await _rastreador.RegistrarAsync("BuscarCancion", "CacheCanciones", ResultadoTraza.Exito, "miss");
+
             var url = "https://itunes.apple.com/search?media=music&entity=song&limit=6&country=EC&term="
                       + Uri.EscapeDataString(texto);
 
             // RETRY: hasta 3 intentos a iTunes. FALLBACK: si no responde, lista vacía (la pantalla avisa).
-            return await _resiliencia.EjecutarAsync("BuscarCancion",
+            var usamosPlanB = false;
+            var canciones = await _resiliencia.EjecutarAsync("BuscarCancion",
                 "iTunes", async () => await PedirAItunes(url),
-                "SinResultados", () => Task.FromResult(new List<Cancion>()));
+                "SinResultados", () =>
+                {
+                    usamosPlanB = true;
+                    return Task.FromResult(new List<Cancion>());
+                });
+
+            // 3. Guardamos SOLO respuestas reales de iTunes. Si guardáramos el plan B (lista vacía),
+            //    la búsqueda saldría vacía 30 minutos aunque iTunes ya hubiera vuelto.
+            if (!usamosPlanB)
+            {
+                _cache.Set(clave, canciones, new MemoryCacheEntryOptions
+                {
+                    AbsoluteExpirationRelativeToNow = DuracionCache,
+                    Size = 1 // cada búsqueda cuenta como 1 lugar (el máximo está en Program.cs)
+                });
+            }
+            return canciones;
         }
 
         private async Task<List<Cancion>> PedirAItunes(string url)

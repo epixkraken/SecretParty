@@ -55,6 +55,9 @@ namespace SecretParty.Models
 
         public EstadoEvento Estado { get; set; } = EstadoEvento.Activo;
 
+        // true = ya se mandó el correo de "falta poco" (lo usa RecordatorioHangs para no repetirlo)
+        public bool RecordatorioEnviado { get; set; }
+
         public DateTime FechaCreacion { get; set; } = DateTime.Now;
 
         // Clave foránea -> Usuario (quien organiza)
@@ -63,6 +66,18 @@ namespace SecretParty.Models
 
         // Un evento tiene muchas solicitudes
         public List<Solicitud> Solicitudes { get; set; } = new();
+    }
+
+    // La X roja de Explorar: "este hang no me interesa". Ese hang ya no le vuelve a salir a esa persona.
+    // Se guarda en la base (y no en el navegador) para que valga en cualquier celular o compu.
+    public class Descarte
+    {
+        public int Id { get; set; }
+        public int UsuarioId { get; set; }
+        public Usuario? Usuario { get; set; }
+        public int EventoId { get; set; }
+        public Evento? Evento { get; set; }
+        public DateTime Fecha { get; set; }
     }
 
     public enum EstadoSolicitud

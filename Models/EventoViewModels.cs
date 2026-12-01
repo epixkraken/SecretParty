@@ -81,6 +81,13 @@ namespace SecretParty.Models
         public string? Buscar { get; set; }
         public string? Tipo { get; set; } // "publico", "privado" o null = todos
         public List<EventoTarjeta> Eventos { get; set; } = new();
+
+        // Cuántos hangs descartó con la X (para ofrecer "volver a verlos")
+        public int Descartados { get; set; }
+
+        // Cuántos hangs hay en total para esta búsqueda (en pantalla salen de 3 en 3)
+        public int Total { get; set; }
+        public bool HayMas => Eventos.Count < Total;
     }
 
     // "My Hangs": los que organizo y a los que voy

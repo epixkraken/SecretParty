@@ -5,6 +5,10 @@ using SecretParty.Servicios;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Datos secretos (la clave del correo). Este archivo está en .gitignore: nunca llega a GitHub.
+// optional: true = si no existe (ej. en la compu de alguien que clonó el repo), la app arranca igual.
+builder.Configuration.AddJsonFile("appsettings.Secretos.json", optional: true, reloadOnChange: true);
+
 // Add services to the container.
 builder.Services.AddControllersWithViews();
 builder.Services.AddDbContext<AppDbContext>(options =>
@@ -29,6 +33,17 @@ builder.Services.AddScoped<Resiliencia>();
 // Buscador de canciones (API de iTunes). AddHttpClient nos da un HttpClient bien manejado
 // (reusa conexiones). Timeout corto: si Apple tarda más de 5 s, cuenta como falla y se reintenta.
 builder.Services.AddHttpClient<BuscadorCanciones>(c => c.Timeout = TimeSpan.FromSeconds(5));
+
+// CACHÉ en memoria (patrón Caching del paper): guarda las búsquedas de canciones 30 minutos.
+// SizeLimit = máximo 500 búsquedas guardadas; así la memoria del servidor no crece sin control.
+builder.Services.AddMemoryCache(o => o.SizeLimit = 500);
+
+// CORREOS: la cola es Singleton (una sola para toda la app). Los controladores dejan ahí los correos
+// y dos trabajadores en segundo plano (AddHostedService) los mandan y revisan los recordatorios.
+builder.Services.AddSingleton<ColaCorreos>();
+builder.Services.AddScoped<Avisos>();
+builder.Services.AddHostedService<EnviadorCorreos>();
+builder.Services.AddHostedService<RecordatorioHangs>();
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>

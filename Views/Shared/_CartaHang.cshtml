@@ -1,0 +1,82 @@
+@model EventoTarjeta
+@*
+    Una tarjeta de Explorar con sus botones ❌ (no me interesa) y ❤️ (quiero ir).
+    La usan Eventos/Index (las 3 primeras) y _CartasHang (las que trae "Cargar más").
+    Los botones son formularios POST normales: funcionan aunque no haya JavaScript.
+    ViewData["Buscar"] y ViewData["Tipo"] = los filtros actuales, para volver a la misma búsqueda.
+*@
+@{
+    var e = Model.Evento;
+    var buscar = ViewData["Buscar"] as string;
+    var tipo = ViewData["Tipo"] as string;
+}
+<article class="carta @(e.EsOficial ? "evento-oficial" : "")" aria-label="@e.Titulo">
+    <div class="carta-foto">
+        @if (!string.IsNullOrEmpty(e.FotoPortada))
+        {
+            <img src="@e.FotoPortada" alt="" loading="lazy" />
+        }
+        else
+        {
+            <partial name="_Icono" model='"fiesta"' />
+        }
+
+        @* Arriba a la izquierda: ❌ no me interesa · ❤️ quiero ir *@
+        <div class="carta-botones">
+            <form asp-controller="Eventos" asp-action="Descartar" asp-route-id="@e.Id" method="post" class="form-no">
+                <input type="hidden" name="buscar" value="@buscar" />
+                <input type="hidden" name="tipo" value="@tipo" />
+                <button type="submit" class="boton-no" title="No me interesa" aria-label="No me interesa @e.Titulo">
+                    <partial name="_Icono" model='"x"' />
+                </button>
+            </form>
+            <form asp-controller="Eventos" asp-action="QuieroIr" asp-route-id="@e.Id" method="post" class="form-si">
+                <input type="hidden" name="desdeExplorar" value="true" />
+                <input type="hidden" name="buscar" value="@buscar" />
+                <input type="hidden" name="tipo" value="@tipo" />
+                <button type="submit" class="boton-si" title="@(e.EsPublico ? "Quiero ir" : "Pedir entrar")" aria-label="Quiero ir a @e.Titulo">
+                    <partial name="_Icono" model='"corazon"' />
+                </button>
+            </form>
+        </div>
+
+        <div class="carta-etiquetas">
+            @if (e.EsOficial)
+            {
+                <span class="etiqueta etiqueta-amarilla">✦ Oficial</span>
+            }
+            <span class="etiqueta @(e.EsPublico ? "" : "etiqueta-lila")">@(e.EsPublico ? "Público" : "Privado 🔒")</span>
+        </div>
+    </div>
+
+    <div class="carta-cuerpo">
+        <h2 class="carta-titulo">@e.Titulo</h2>
+        <ul class="info-evento carta-info">
+            <li><partial name="_Icono" model='"calendario"' /> <span>@Fechas.Corta(e.FechaHora)</span></li>
+            <li><partial name="_Icono" model='"pin"' /> <span>@e.Zona</span></li>
+            <li><partial name="_Icono" model='"personas"' /> <span>@(Model.Libres == 0 ? "Lleno" : $"{Model.Libres} de {e.Cupo} lugares libres")</span></li>
+        </ul>
+
+        @if (!string.IsNullOrEmpty(e.CancionTitulo))
+        {
+            <div class="carta-cancion">
+                <img src="@e.CancionPortada" alt="" class="cancion-portada" referrerpolicy="no-referrer" loading="lazy" />
+                <span><span class="nota">se escucha</span><br /><strong>@e.CancionTitulo</strong> · @e.CancionArtista</span>
+            </div>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(e.Descripcion))
+        {
+            <p class="carta-desc">@e.Descripcion</p>
+        }
+
+        <div class="carta-pie">
+            @if (e.Anfitrion != null)
+            {
+                <partial name="_Avatar" model="e.Anfitrion" view-data='new ViewDataDictionary(ViewData) { ["Clase"] = "avatar-chico" }' />
+                <span class="nota">Organiza<br /><strong>@(e.EsOficial ? "Secret Party ✦" : e.Anfitrion.NombreUsuario)</strong></span>
+            }
+            <a asp-controller="Eventos" asp-action="Detalle" asp-route-id="@e.Id" class="boton boton-borde boton-chico carta-mas">Ver más</a>
+        </div>
+    </div>
+</article>

@@ -86,29 +86,8 @@ namespace SecretParty.Controllers
 
             var url = Url.Action("Detalle", "Eventos", new { id }, Request.Scheme);
 
-            // El formato .ics es texto plano con líneas CLAVE:valor
-            var ics = new StringBuilder();
-            ics.AppendLine("BEGIN:VCALENDAR");
-            ics.AppendLine("VERSION:2.0");
-            ics.AppendLine("PRODID:-//Secret Party//ES");
-            ics.AppendLine("BEGIN:VEVENT");
-            ics.AppendLine($"UID:evento-{evento.Id}@secretparty");
-            ics.AppendLine($"DTSTAMP:{AUtc(Fechas.Ahora)}");
-            ics.AppendLine($"DTSTART:{AUtc(evento.FechaHora)}");
-            ics.AppendLine($"DTEND:{AUtc(evento.FechaHora.AddHours(4))}"); // duración por defecto: 4 horas
-            ics.AppendLine($"SUMMARY:{Escapar(evento.Titulo)}");
-            ics.AppendLine($"LOCATION:{Escapar(evento.Direccion + " (" + evento.Zona + ")")}");
-            ics.AppendLine($"DESCRIPTION:{Escapar((evento.Descripcion ?? "") + "\n\n" + url)}");
-            ics.AppendLine($"URL:{url}");
-            ics.AppendLine("BEGIN:VALARM");             // recordatorio 2 horas antes
-            ics.AppendLine("TRIGGER:-PT2H");
-            ics.AppendLine("ACTION:DISPLAY");
-            ics.AppendLine($"DESCRIPTION:{Escapar(evento.Titulo)}");
-            ics.AppendLine("END:VALARM");
-            ics.AppendLine("END:VEVENT");
-            ics.AppendLine("END:VCALENDAR");
-
-            var bytes = Encoding.UTF8.GetBytes(ics.ToString().Replace("\r\n", "\n").Replace("\n", "\r\n"));
+            // El archivo lo arma Servicios/Agenda.cs (lo mismo se adjunta en los correos)
+            var bytes = Agenda.ArchivoIcs(evento, url!);
             return File(bytes, "text/calendar", $"secret-party-{evento.Id}.ics");
         }
 
@@ -129,36 +108,11 @@ namespace SecretParty.Controllers
             var urlDetalle = Url.Action("Detalle", "Eventos", new { id }, Request.Scheme)!;
 
             var link = await _resiliencia.EjecutarAsync<string?>("AgregarCalendario",
-                "GoogleCalendar", () => Task.FromResult<string?>(LinkGoogle(evento, urlDetalle)),
+                "GoogleCalendar", () => Task.FromResult<string?>(Agenda.LinkGoogle(evento, urlDetalle)),
                 "ArchivoIcs", () => Task.FromResult<string?>(null));
 
             // Si hay link, vamos a Google; si no, plan B: descargar el .ics
             return link != null ? Redirect(link) : RedirectToAction(nameof(Ics), new { id });
         }
-        
-        // Link que abre Google Calendar con el evento ya llenado (el usuario solo toca "Guardar")
-        public static string LinkGoogle(Evento e, string urlDetalle)
-        {
-            var datos = new Dictionary<string, string>
-            {
-                ["action"] = "TEMPLATE",
-                ["text"] = e.Titulo,
-                ["dates"] = $"{AUtc(e.FechaHora)}/{AUtc(e.FechaHora.AddHours(4))}",
-                ["details"] = $"{e.Descripcion}\n\n{urlDetalle}",
-                ["location"] = $"{e.Direccion} ({e.Zona})"
-            };
-            // Uri.EscapeDataString convierte espacios, tildes, etc. en %20, %C3%A1... para que viajen bien en la URL
-            return "https://calendar.google.com/calendar/render?" +
-                   string.Join("&", datos.Select(d => $"{d.Key}={Uri.EscapeDataString(d.Value)}"));
-        }
-
-        // Ecuador es UTC-5 todo el año (no tiene horario de verano), así que sumamos 5 horas
-        // y escribimos la hora en UTC con una "Z" al final: 20261206T020000Z
-        private static string AUtc(DateTime horaEcuador) =>
-            horaEcuador.AddHours(5).ToString("yyyyMMdd'T'HHmmss'Z'");
-
-        // En .ics, las comas, punto y coma y saltos de línea llevan "\" delante
-        private static string Escapar(string texto) =>
-            texto.Replace("\\", "\\\\").Replace(";", "\\;").Replace(",", "\\,").Replace("\r", "").Replace("\n", "\\n");
     }
 }

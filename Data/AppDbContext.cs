@@ -16,6 +16,7 @@ namespace SecretParty.Data
         public DbSet<Solicitud> Solicitudes { get; set; }
         public DbSet<Mensaje> Mensajes { get; set; }
         public DbSet<Traza> Trazas { get; set; }
+        public DbSet<Descarte> Descartes { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -79,6 +80,12 @@ namespace SecretParty.Data
                 .WithMany()
                 .HasForeignKey(m => m.EventoId)
                 .OnDelete(DeleteBehavior.SetNull);
+
+            // Descartes (la X de Explorar): si se borra el usuario o el evento, se van con él.
+            // Único (UsuarioId, EventoId): descartar dos veces el mismo hang no crea dos filas.
+            modelBuilder.Entity<Descarte>().HasOne(d => d.Usuario).WithMany().HasForeignKey(d => d.UsuarioId).OnDelete(DeleteBehavior.Cascade);
+            modelBuilder.Entity<Descarte>().HasOne(d => d.Evento).WithMany().HasForeignKey(d => d.EventoId).OnDelete(DeleteBehavior.Cascade);
+            modelBuilder.Entity<Descarte>().HasIndex(d => new { d.UsuarioId, d.EventoId }).IsUnique();
 
             // Índice para que buscar "mis mensajes" sea rápido
             modelBuilder.Entity<Mensaje>().HasIndex(m => new { m.DestinatarioId, m.Leido });

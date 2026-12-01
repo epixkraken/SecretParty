@@ -16,7 +16,7 @@ namespace SecretParty.Servicios
     public class Caos
     {
         // Las partes de la app que se pueden hacer fallar
-        public static readonly string[] ServiciosDisponibles = { "BaseDeDatos", "GoogleCalendar", "AlmacenFotos" };
+        public static readonly string[] ServiciosDisponibles = { "BaseDeDatos", "GoogleCalendar", "AlmacenFotos", "iTunes", "Correo" };
 
         // servicio -> % de probabilidad de fallar (0 = nunca, 100 = siempre).
         // "Concurrent" porque muchas peticiones lo leen al mismo tiempo.
