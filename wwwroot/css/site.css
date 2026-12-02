@@ -2238,3 +2238,13 @@ html {
     height: 52px;
   }
 }
+
+/* ---------- Confetti al tocar "Quiero ir" (lo crea wwwroot/js/confetti.js) ---------- */
+.confetti {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none; /* no tapa los clics: puedes seguir usando la página */
+  z-index: 9999;
+}
