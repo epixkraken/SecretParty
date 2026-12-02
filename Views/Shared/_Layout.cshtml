@@ -17,13 +17,15 @@
     @await RenderSectionAsync("Head", required: false)
 </head>
 <!-- Cada vista puede elegir su fondo con ViewData["Fondo"]; si no dice nada, usa el patrón -->
-<body class="@(ViewData["Fondo"] ?? "fondo-patron")">
+<!-- data-confetti: lo pone EventosController.QuieroIr ("publico" o "privado") y lo lee confetti.js -->
+<body class="@(ViewData["Fondo"] ?? "fondo-patron")" data-confetti="@TempData["Confetti"]">
     <main class="pantalla @ViewData["Ancho"]">
         @RenderBody()
     </main>
 
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
+    <script src="~/js/confetti.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

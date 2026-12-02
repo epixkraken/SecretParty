@@ -486,9 +486,12 @@ namespace SecretParty.Controllers
             var exito = evento.EsPublico
                 ? "¡Estás dentro! 🎉 Ya puedes ver la dirección."
                 : "Solicitud enviada 💌 Cuando el anfitrión te acepte, verás la dirección.";
-            if (EsFetch) return Json(new { ok = true, mensaje = exito });
+            // Confetti al entrar: de colores si es público, lila si es privado (lo dibuja confetti.js)
+            var confetti = evento.EsPublico ? "publico" : "privado";
+            if (EsFetch) return Json(new { ok = true, mensaje = exito, confetti });
 
             TempData["Mensaje"] = exito;
+            TempData["Confetti"] = confetti;
             return desdeExplorar
                 ? RedirectToAction(nameof(Index), new { buscar, tipo })
                 : RedirectToAction(nameof(Detalle), new { id });

@@ -69,7 +69,10 @@
           restantes = Math.max(0, restantes - 1);
           actualizar();
         }, 300);
-        if (esSi) mostrarAviso(j.mensaje, false); // "¡Estás dentro! 🎉" o "Solicitud enviada 💌"
+        if (esSi) {
+          mostrarAviso(j.mensaje, false); // "¡Estás dentro! 🎉" o "Solicitud enviada 💌"
+          if (j.confetti && window.lanzarConfetti) window.lanzarConfetti(j.confetti);
+        }
         else aviso.hidden = true;
       })
       .catch(function () {
