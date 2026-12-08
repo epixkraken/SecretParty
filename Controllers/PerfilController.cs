@@ -15,10 +15,10 @@ namespace SecretParty.Controllers
     public class PerfilController : Controller
     {
         private readonly AppDbContext _db;
-        private readonly AlmacenFotos _fotos;
+        private readonly IAlmacenFotos _fotos;
         private readonly IResiliencia _resiliencia;
 
-        public PerfilController(AppDbContext db, AlmacenFotos fotos, IResiliencia resiliencia)
+        public PerfilController(AppDbContext db, IAlmacenFotos fotos, IResiliencia resiliencia)
         {
             _db = db;
             _fotos = fotos;

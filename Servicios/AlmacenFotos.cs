@@ -3,7 +3,7 @@ namespace SecretParty.Servicios
     // Guarda y borra las fotos que suben los usuarios (perfil, eventos...).
     // Las fotos quedan en wwwroot/uploads/<carpeta>/ y en la base solo guardamos la RUTA,
     // por ejemplo "/uploads/perfiles/3f2a...jpg".
-    public class AlmacenFotos
+    public class AlmacenFotos : IAlmacenFotos
     {
         public const long TamanoMaximo = 5 * 1024 * 1024; // 5 MB
 

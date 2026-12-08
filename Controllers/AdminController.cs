@@ -18,11 +18,11 @@ namespace SecretParty.Controllers
         public const int LimiteReportes = 3;
 
         private readonly AppDbContext _db;
-        private readonly AlmacenFotos _fotos;
+        private readonly IAlmacenFotos _fotos;
         private readonly ICaos _caos;
         private readonly IRastreador _rastreador;
 
-        public AdminController(AppDbContext db, AlmacenFotos fotos, ICaos caos, IRastreador rastreador)
+        public AdminController(AppDbContext db, IAlmacenFotos fotos, ICaos caos, IRastreador rastreador)
         {
             _db = db;
             _fotos = fotos;

@@ -13,11 +13,11 @@ namespace SecretParty.Controllers
     public class EventosController : Controller
     {
         private readonly AppDbContext _db;
-        private readonly AlmacenFotos _fotos;
+        private readonly IAlmacenFotos _fotos;
         private readonly IBuscadorCanciones _canciones;
         private readonly IAvisos _avisos;
 
-        public EventosController(AppDbContext db, AlmacenFotos fotos, IBuscadorCanciones canciones, IAvisos avisos)
+        public EventosController(AppDbContext db, IAlmacenFotos fotos, IBuscadorCanciones canciones, IAvisos avisos)
         {
             _db = db;
             _fotos = fotos;
