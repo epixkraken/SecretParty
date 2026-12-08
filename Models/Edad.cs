@@ -17,7 +17,7 @@ namespace SecretParty.Models
             return edad;
         }
 
-        // Devuelve el mensaje de error, o null si la fecha está bien
+        // VALIDA LA EDAAAAAD Devuelve el mensaje de error, o null si la fecha está bien
         public static string? Validar(DateTime? nacimiento)
         {
             if (nacimiento == null)

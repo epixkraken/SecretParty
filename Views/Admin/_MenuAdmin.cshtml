@@ -1,4 +1,4 @@
-@inject SecretParty.Servicios.Caos Caos
+@inject SecretParty.Servicios.ICaos Caos
 @* Menú de pestañas del admin. La pestaña activa se marca según la acción actual. *@
 @{
     var accion = ViewContext.RouteData.Values["action"]?.ToString();

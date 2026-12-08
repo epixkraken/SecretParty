@@ -16,9 +16,9 @@ namespace SecretParty.Controllers
         public const int LargoMaximo = 1000;
 
         private readonly AppDbContext _db;
-        private readonly Resiliencia _resiliencia;
+        private readonly IResiliencia _resiliencia;
 
-        public MensajesController(AppDbContext db, Resiliencia resiliencia)
+        public MensajesController(AppDbContext db, IResiliencia resiliencia)
         {
             _db = db;
             _resiliencia = resiliencia;

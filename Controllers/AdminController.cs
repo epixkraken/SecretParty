@@ -19,10 +19,10 @@ namespace SecretParty.Controllers
 
         private readonly AppDbContext _db;
         private readonly AlmacenFotos _fotos;
-        private readonly Caos _caos;
-        private readonly Rastreador _rastreador;
+        private readonly ICaos _caos;
+        private readonly IRastreador _rastreador;
 
-        public AdminController(AppDbContext db, AlmacenFotos fotos, Caos caos, Rastreador rastreador)
+        public AdminController(AppDbContext db, AlmacenFotos fotos, ICaos caos, IRastreador rastreador)
         {
             _db = db;
             _fotos = fotos;

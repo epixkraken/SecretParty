@@ -7,7 +7,7 @@ using SecretParty.Models;
 namespace SecretParty.Servicios
 {
     // Anota trazas: "en esta petición, la operación X intentó el servicio Y y funcionó / falló".
-    public class Rastreador
+    public class Rastreador : IRastreador
     {
         private readonly DbContextOptions<AppDbContext> _opciones;
         private readonly IHttpContextAccessor _http;

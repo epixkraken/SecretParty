@@ -22,17 +22,17 @@ namespace SecretParty.Servicios
     //   cache MISS -> no estaba: vamos a iTunes y guardamos el resultado para la próxima.
     // En las trazas se ve igual que en el paper: un hit es solo "CacheCanciones";
     // un miss es "CacheCanciones" y DESPUÉS una llamada a "iTunes".
-    public class BuscadorCanciones
+    public class BuscadorCanciones : IBuscadorCanciones
     {
         // Cuánto vive una búsqueda en la caché. Las canciones casi no cambian, así que 30 min está bien.
         public static readonly TimeSpan DuracionCache = TimeSpan.FromMinutes(30);
 
         private readonly HttpClient _http;
-        private readonly Resiliencia _resiliencia;
+        private readonly IResiliencia _resiliencia;
         private readonly IMemoryCache _cache;
-        private readonly Rastreador _rastreador;
+        private readonly IRastreador _rastreador;
 
-        public BuscadorCanciones(HttpClient http, Resiliencia resiliencia, IMemoryCache cache, Rastreador rastreador)
+        public BuscadorCanciones(HttpClient http, IResiliencia resiliencia, IMemoryCache cache, IRastreador rastreador)
         {
             _http = http;
             _resiliencia = resiliencia;

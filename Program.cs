@@ -20,19 +20,19 @@ builder.Services.AddScoped<AlmacenFotos>();
 
 // Trazas (paper de patrones de diseño): anota qué pasó en cada petición
 builder.Services.AddHttpContextAccessor();
-builder.Services.AddScoped<Rastreador>();
+builder.Services.AddScoped<IRastreador, Rastreador>();
 
 // Inyector de fallas. "Singleton" = UNO solo para toda la app,
 // así lo que el admin configura vale para todas las peticiones.
 // (Vive en memoria: al reiniciar la app, el modo caos arranca apagado.)
-builder.Services.AddSingleton<Caos>();
+builder.Services.AddSingleton<ICaos, Caos>();
 
 // Retry + Fallback (patrones del paper), con trazas de cada intento
-builder.Services.AddScoped<Resiliencia>();
+builder.Services.AddScoped<IResiliencia, Resiliencia>();
 
 // Buscador de canciones (API de iTunes). AddHttpClient nos da un HttpClient bien manejado
 // (reusa conexiones). Timeout corto: si Apple tarda más de 5 s, cuenta como falla y se reintenta.
-builder.Services.AddHttpClient<BuscadorCanciones>(c => c.Timeout = TimeSpan.FromSeconds(5));
+builder.Services.AddHttpClient<IBuscadorCanciones, BuscadorCanciones>(c => c.Timeout = TimeSpan.FromSeconds(5));
 
 // CACHÉ en memoria (patrón Caching del paper): guarda las búsquedas de canciones 30 minutos.
 // SizeLimit = máximo 500 búsquedas guardadas; así la memoria del servidor no crece sin control.
@@ -41,7 +41,7 @@ builder.Services.AddMemoryCache(o => o.SizeLimit = 500);
 // CORREOS: la cola es Singleton (una sola para toda la app). Los controladores dejan ahí los correos
 // y dos trabajadores en segundo plano (AddHostedService) los mandan y revisan los recordatorios.
 builder.Services.AddSingleton<ColaCorreos>();
-builder.Services.AddScoped<Avisos>();
+builder.Services.AddScoped<IAvisos, Avisos>();
 builder.Services.AddHostedService<EnviadorCorreos>();
 builder.Services.AddHostedService<RecordatorioHangs>();
 

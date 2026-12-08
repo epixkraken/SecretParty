@@ -14,10 +14,10 @@ namespace SecretParty.Controllers
     {
         private readonly AppDbContext _db;
         private readonly PasswordHasher<Usuario> _hasher = new();
-        private readonly Rastreador _rastreador;
-        private readonly Avisos _avisos;
+        private readonly IRastreador _rastreador;
+        private readonly IAvisos _avisos;
 
-        public CuentaController(AppDbContext db, Rastreador rastreador, Avisos avisos)
+        public CuentaController(AppDbContext db, IRastreador rastreador, IAvisos avisos)
         {
             _db = db;
             _rastreador = rastreador;

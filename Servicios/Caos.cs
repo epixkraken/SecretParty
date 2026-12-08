@@ -13,7 +13,7 @@ namespace SecretParty.Servicios
     // En el paper, los autores provocan fallas a propósito y miran en las trazas
     // cómo reacciona el sistema (si tiene plan B = fallback, o si reintenta = retry).
     // Aquí el admin escoge qué servicio hacer fallar y con qué probabilidad.
-    public class Caos
+    public class Caos : ICaos
     {
         // Las partes de la app que se pueden hacer fallar
         public static readonly string[] ServiciosDisponibles = { "BaseDeDatos", "GoogleCalendar", "AlmacenFotos", "iTunes", "Correo" };

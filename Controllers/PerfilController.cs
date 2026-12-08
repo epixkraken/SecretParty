@@ -16,9 +16,9 @@ namespace SecretParty.Controllers
     {
         private readonly AppDbContext _db;
         private readonly AlmacenFotos _fotos;
-        private readonly Resiliencia _resiliencia;
+        private readonly IResiliencia _resiliencia;
 
-        public PerfilController(AppDbContext db, AlmacenFotos fotos, Resiliencia resiliencia)
+        public PerfilController(AppDbContext db, AlmacenFotos fotos, IResiliencia resiliencia)
         {
             _db = db;
             _fotos = fotos;

@@ -91,7 +91,7 @@ namespace SecretParty.Servicios
                     // Un BackgroundService no tiene "petición", así que creamos un scope propio
                     // para pedir los servicios Scoped (Resiliencia, Rastreador...).
                     using var scope = _scopes.CreateScope();
-                    var resiliencia = scope.ServiceProvider.GetRequiredService<Resiliencia>();
+                    var resiliencia = scope.ServiceProvider.GetRequiredService<IResiliencia>();
 
                     // RETRY + FALLBACK, igual que el resto de la app:
                     // hasta 3 intentos al servidor de correo; si no, plan B = dejarlo anotado en el log.
@@ -161,7 +161,7 @@ namespace SecretParty.Servicios
 
     // Arma los correos de cada situación y los deja en la cola.
     // Scoped: lo piden los controladores en el constructor, como AlmacenFotos.
-    public class Avisos
+    public class Avisos : IAvisos
     {
         private readonly ColaCorreos _cola;
         private readonly string _urlBase;
@@ -339,7 +339,7 @@ namespace SecretParty.Servicios
         {
             using var scope = _scopes.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            var avisos = scope.ServiceProvider.GetRequiredService<Avisos>();
+            var avisos = scope.ServiceProvider.GetRequiredService<IAvisos>();
             var ahora = Fechas.Ahora;
 
             var proximos = await db.Eventos

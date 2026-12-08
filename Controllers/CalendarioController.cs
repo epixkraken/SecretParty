@@ -15,9 +15,9 @@ namespace SecretParty.Controllers
     public class CalendarioController : Controller
     {
         private readonly AppDbContext _db;
-        private readonly Resiliencia _resiliencia;
+        private readonly IResiliencia _resiliencia;
 
-        public CalendarioController(AppDbContext db, Resiliencia resiliencia)
+        public CalendarioController(AppDbContext db, IResiliencia resiliencia)
         {
             _db = db;
             _resiliencia = resiliencia;

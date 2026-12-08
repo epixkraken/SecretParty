@@ -6,12 +6,12 @@ namespace SecretParty.Servicios
     //   FALLBACK: si se acaban los intentos, usamos un PLAN B (OTRO servicio).
     // El paper advierte que reintentar sin límite y sin plan B es un ANTIPATRÓN: por eso siempre hay los dos.
     // Cada intento queda como traza, así después podemos "minar" estos patrones con SQL.
-    public class Resiliencia
+    public class Resiliencia : IResiliencia
     {
-        private readonly Rastreador _rastreador;
-        private readonly Caos _caos;
+        private readonly IRastreador _rastreador;
+        private readonly ICaos _caos;
 
-        public Resiliencia(Rastreador rastreador, Caos caos)
+        public Resiliencia(IRastreador rastreador, ICaos caos)
         {
             _rastreador = rastreador;
             _caos = caos;
