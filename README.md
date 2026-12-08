@@ -29,6 +29,7 @@
 - [Funcionalidades](#-funcionalidades)
 - [Panel de administración](#-panel-de-administración)
 - [Patrones de diseño: trazas, retry y fallback](#-patrones-de-diseño-trazas-retry-y-fallback)
+- [Arquitectura: SOLID, interfaces y patrones](#-arquitectura-solid-interfaces-y-patrones)
 - [Requisitos de la tarea](#-requisitos-de-la-tarea)
 - [Tecnologías](#-tecnologías)
 - [Cómo ejecutarlo](#-cómo-ejecutarlo)
@@ -62,6 +63,13 @@
 - **Trazas** de lo que pasa dentro de la app y una página de **Observabilidad** en el admin.
 - **Modo caos**: el admin puede hacer fallar partes de la app a propósito.
 - Los patrones **Retry** y **Fallback** en el chat, Google Calendar y la foto de perfil.
+
+**Entrega 4: arquitectura limpia**
+
+- **Interfaces** e **inversión de control** en todos los servicios.
+- **Factory** para los correos, siguiendo el principio **abierto/cerrado** y el resto de **SOLID**.
+- **Laboratorio de consultas** para el challenge de ORM (filtrar, unir tablas y renombrar columnas).
+- Commits con **Conventional Commits** (`feat:`, `fix:`, `docs:`, `refactor:`…).
 
 El diseño viene de un prototipo propio en **Figma**: colores lila y verde lima, botones tipo pastilla, la letra Poppins y un fondo con notas musicales, lunas y estrellas. Es **mobile first** y se adapta a pantallas de computadora (responsive).
 
@@ -179,6 +187,8 @@ Las fallas reales son raras e impredecibles, así que, igual que en el paper, la
 | Chat: mensajes nuevos     | `BaseDeDatos`      | `ModoSinConexion`: aviso rojo _"Sin conexión con el chat"_ |
 | Agregar a Google Calendar | `GoogleCalendar`   | `ArchivoIcs`: se descarga el archivo `.ics`                |
 | Foto de perfil            | `AlmacenFotos`     | `FotoAnterior`: se queda la foto que ya tenía              |
+| Buscar canción del hang   | `iTunes`           | `SinResultados`: lista vacía y un aviso (antes mira la **caché**) |
+| Correos (avisos)          | `Correo`           | `CorreoSoloEnLog`: el correo queda en el log del servidor  |
 
 En el navegador, [`wwwroot/js/chat.js`](wwwroot/js/chat.js) también reintenta con **espera creciente** (4 s → 8 s → 16 s → 30 s) si el servidor no responde, en vez de insistir cada 4 segundos para siempre.
 
@@ -203,6 +213,67 @@ Fallback:             ChatNuevos → BaseDeDatos ❌ ❌ ❌  →  ChatNuevos �
 ### Referencia
 
 Ramasubramanian, K., Phillips, E., & Alvaro, P. (2022). _Mining design patterns from distributed execution traces_ [Artículo corto]. ACM Symposium on Cloud Computing (SoCC '22). https://kamalaramas.github.io/mining_design_patterns.pdf
+
+---
+
+## 🏗 Arquitectura: SOLID, interfaces y patrones
+
+### Interfaces e Inversión de Control (IoC)
+
+Los controladores **no crean** los servicios con `new`: los piden en el constructor y ASP.NET se los entrega (**inyección de dependencias**). Además piden una **interfaz**, no la clase concreta. Así el controlador depende de un "contrato" y la clase real se puede cambiar sin tocarlo.
+
+| Interfaz (contrato)                                                 | Clase real            | Se registra en `Program.cs` como                            |
+| ------------------------------------------------------------------- | --------------------- | ----------------------------------------------------------- |
+| [`IRastreador`](Servicios/Interfaces/IRastreador.cs)               | `Rastreador`          | `AddScoped<IRastreador, Rastreador>()`                      |
+| [`ICaos`](Servicios/Interfaces/ICaos.cs)                           | `Caos`                | `AddSingleton<ICaos, Caos>()`                               |
+| [`IResiliencia`](Servicios/Interfaces/IResiliencia.cs)             | `Resiliencia`         | `AddScoped<IResiliencia, Resiliencia>()`                    |
+| [`IBuscadorCanciones`](Servicios/Interfaces/IBuscadorCanciones.cs) | `BuscadorCanciones`   | `AddHttpClient<IBuscadorCanciones, BuscadorCanciones>()`    |
+| [`IAvisos`](Servicios/Interfaces/IAvisos.cs)                       | `Avisos` (correos)    | `AddScoped<IAvisos, Avisos>()`                              |
+| [`IFabricaAvisos`](Servicios/Avisos/FabricaAvisos.cs)              | `FabricaAvisos`       | `AddSingleton<IFabricaAvisos, FabricaAvisos>()`             |
+
+`Program.cs` es el **único lugar** que sabe qué clase real va detrás de cada interfaz. Eso es la **Inversión de Control**: no es el controlador el que decide qué objeto usar, es el contenedor de ASP.NET.
+
+### Factory + Strategy en los correos (Open/Closed)
+
+Cada correo (bienvenida, nueva solicitud, aceptado, cancelado, recordatorio…) es una **plantilla** propia en [`Servicios/Avisos/Plantillas/`](Servicios/Avisos/Plantillas). Todas cumplen la misma interfaz [`IPlantillaAviso`](Servicios/Avisos/PlantillaAviso.cs) (**Strategy**: misma forma, distinto contenido).
+
+[`FabricaAvisos`](Servicios/Avisos/FabricaAvisos.cs) es la **Factory**: le pides un `TipoAviso` y te devuelve la plantilla correcta. [`Correos.cs`](Servicios/Correos.cs) solo hace `_fabrica.Crear(tipo).Armar(datos)` y manda el correo con el mismo diseño HTML.
+
+`Program.cs` registra **solas** todas las clases que cumplen `IPlantillaAviso` (con reflexión). Para un correo nuevo basta con **crear una clase** y añadir el valor al enum: no se toca la fábrica ni las otras plantillas (solo se suma en `Avisos` un método corto que lo envía). Eso es **abierto a extensión, cerrado a modificación**.
+
+### Principios SOLID en el proyecto
+
+| Principio                       | Dónde se ve                                                                                                                                       |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **S**: Responsabilidad única    | Cada servicio hace una sola cosa: `Rastreador` guarda trazas, `Caos` inyecta fallas, `Resiliencia` hace retry + fallback, cada plantilla arma un correo. |
+| **O**: Abierto/cerrado          | Correos nuevos = clases nuevas, sin modificar la fábrica. `Resiliencia` sirve para cualquier servicio nuevo sin cambiarla.                         |
+| **L**: Sustitución de Liskov    | Cualquier `IPlantillaAviso` sirve donde se pide una plantilla; la fábrica no sabe cuál es.                                                        |
+| **I**: Segregación de interfaces | Interfaces pequeñas: `ICaos` no obliga a nadie a saber de correos, `IRastreador` no sabe de canciones.                                           |
+| **D**: Inversión de dependencias | Controladores y servicios dependen de interfaces (`IResiliencia`, `IAvisos`…) y `Program.cs` elige la clase real.                                |
+
+### Laboratorio de consultas (challenge de ORM)
+
+**Admin → Consultas** ([`AdminController.Consulta`](Controllers/AdminController.cs)) corre una consulta LINQ con Entity Framework y muestra **el resultado y el SQL que EF generó** (`ToQueryString()`). Sirve para practicar:
+
+| Pedido                     | En LINQ                                         | En el SQL generado          |
+| -------------------------- | ----------------------------------------------- | --------------------------- |
+| **Filtrar**                | `.Where(e => e.Estado == EstadoEvento.Activo)`  | `WHERE`                     |
+| **Escoger y renombrar columnas** | `.Select(e => new { Hang = e.Titulo, ... })` | `SELECT ... AS "Hang"`    |
+| **Unir tablas**            | `e.Anfitrion!.NombreUsuario`                    | `INNER JOIN "Usuarios"`     |
+| **Columna calculada**      | `Tipo = e.EsPublico ? "Público" : "Privado"`    | `CASE WHEN ... END`         |
+| **Contar**                 | `e.Solicitudes.Count(s => ...)`                 | subconsulta `COUNT(*)`      |
+
+La vista ([`Views/Admin/Consulta.cshtml`](Views/Admin/Consulta.cshtml)) arma la tabla sola a partir de las propiedades del resultado ([`ConsultaViewModel`](Models/ConsultaViewModel.cs)), así que al cambiar la consulta no hay que tocar el HTML.
+
+**Agregar o renombrar una columna de la base** se hace en el modelo y con una migración:
+
+```powershell
+# 1. Agregar: nueva propiedad en el modelo (ej. public string? Codigo { get; set; } en Evento.cs)
+# 2. Renombrar en la base sin cambiar el nombre en C#: [Column("NombreNuevo")] sobre la propiedad
+dotnet ef migrations add NombreDelCambio
+# 3. Revisar que la migración diga AddColumn / RenameColumn (no DropColumn + AddColumn)
+dotnet run   # la app aplica la migración sola al arrancar (Migrate())
+```
 
 ---
 
@@ -350,6 +421,7 @@ SecretParty/
 │   ├── Reporte.cs           # CategoriaReporte, MotivoReporte y Reporte
 │   ├── Edad.cs              # Regla de 18+ (validación del dato sensible)
 │   ├── Traza.cs             # Una traza: qué pasó, en qué servicio y si falló
+│   ├── ConsultaViewModel.cs # Tabla genérica del laboratorio de consultas
 │   ├── CuentaViewModels.cs  # Formularios de Login y Registro
 │   ├── PerfilViewModels.cs  # Formulario de Editar perfil
 │   └── AdminViewModels.cs   # Dashboard, editar usuario y flaguear
@@ -358,14 +430,16 @@ SecretParty/
 ├── Servicios/
 │   ├── Rastreador.cs        # Guarda las trazas
 │   ├── Caos.cs              # Inyector de fallas (modo caos)
-│   └── Resiliencia.cs       # Patrones Retry + Fallback
+│   ├── Resiliencia.cs       # Patrones Retry + Fallback
+│   ├── Interfaces/          # IRastreador, ICaos, IResiliencia, IBuscadorCanciones, IAvisos
+│   └── Avisos/              # Factory de correos: FabricaAvisos + una plantilla por correo
 ├── Migrations/              # Migraciones de la base de datos
 ├── Views/
 │   ├── Shared/              # _Layout (marco común) e _Icono (iconos SVG)
 │   ├── Home/                # Index, Privacy
 │   ├── Cuenta/              # Login, Registro, AccesoDenegado
 │   ├── Perfil/              # Index, Editar, Eliminar
-│   └── Admin/               # Index, Usuarios, EditarUsuario, EliminarUsuario, NuevoReporte, MiCuenta
+│   └── Admin/               # Index, Usuarios, EditarUsuario, EliminarUsuario, NuevoReporte, MiCuenta, Consulta
 ├── wwwroot/
 │   ├── css/site.css         # Todo el diseño
 │   └── img/                 # Logos y patrón de fondo
