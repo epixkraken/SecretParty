@@ -2248,3 +2248,46 @@ html {
   pointer-events: none; /* no tapa los clics: puedes seguir usando la página */
   z-index: 9999;
 }
+
+/* ---------- Laboratorio de consultas del admin (/Admin/Consulta) ---------- */
+/* La tabla puede tener muchas columnas: en celular se desliza hacia el lado sin romper la página */
+.tabla-consulta {
+  overflow-x: auto;
+  border: 2.5px solid var(--borde);
+  border-radius: 18px;
+}
+
+.tabla-consulta table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.tabla-consulta th,
+.tabla-consulta td {
+  padding: 10px 14px;
+  text-align: left;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--lila);
+}
+
+.tabla-consulta th {
+  background: var(--lila);
+  font-weight: 600;
+}
+
+.tabla-consulta tr:last-child td {
+  border-bottom: none;
+}
+
+.sql-consulta {
+  margin: 0;
+  padding: 16px;
+  overflow-x: auto;
+  background: var(--verde);
+  border: 2.5px solid var(--borde);
+  border-radius: 18px;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 0.85rem;
+  white-space: pre-wrap;
+}

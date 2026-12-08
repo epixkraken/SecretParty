@@ -316,6 +316,34 @@ namespace SecretParty.Controllers
             return View(ultimas);
         }
 
+        // ---------- LABORATORIO DE CONSULTAS (challenge de ORM) ----------
+        // GET: /Admin/Consulta
+        // Una consulta LINQ de ejemplo para cambiarla EN VIVO y ver qué pasa:
+        //   - Where   = FILTRAR filas         (WHERE en SQL)
+        //   - Select  = ESCOGER columnas, RENOMBRARLAS y CALCULAR otras nuevas (SELECT ... AS ...)
+        //   - OrderBy = ORDENAR               (ORDER BY)
+        // La página muestra el resultado en una tabla Y el SQL que Entity Framework generó.
+        // La tabla se arma sola con los nombres que pongas en el Select: no hay que tocar la vista.
+        public async Task<IActionResult> Consulta()
+        {
+            var consulta = _db.Eventos
+                .Where(e => e.Estado == EstadoEvento.Activo)               // FILTRAR: solo los activos
+                .OrderBy(e => e.FechaHora)                                  // ORDENAR: el más próximo primero
+                .Select(e => new                                            // COLUMNAS (y sus nombres nuevos)
+                {
+                    Hang = e.Titulo,                                        // renombrada: Titulo -> Hang
+                    Anfitrion = e.Anfitrion!.NombreUsuario,                 // de OTRA tabla: EF hace el JOIN
+                    e.Zona,                                                 // se queda con su nombre
+                    Cuando = e.FechaHora,
+                    Tipo = e.EsPublico ? "Público" : "Privado",             // calculada: CASE WHEN en SQL
+                    Van = e.Solicitudes.Count(s => s.Estado == EstadoSolicitud.Aceptada), // calculada: subconsulta COUNT
+                    e.Cupo
+                });
+
+            var filas = await consulta.Take(100).ToListAsync();
+            return View(ConsultaViewModel.Desde(filas, consulta.ToQueryString()));
+        }
+
         // Llena las listas de los 3 dropdowns
                 // ---------- MODO CAOS (inyección de fallas) ----------
         // GET: /Admin/ModoCaos

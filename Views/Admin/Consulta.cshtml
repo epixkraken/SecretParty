@@ -1,0 +1,59 @@
+@model ConsultaViewModel
+@{
+    ViewData["Title"] = "Laboratorio de consultas";
+    ViewData["Ancho"] = "pantalla-ancha";
+}
+
+<h1 class="titulo">Laboratorio de <em>consultas</em></h1>
+
+<partial name="_MenuAdmin" />
+
+<section class="tarjeta">
+    <h2 class="subtitulo">Cómo se usa</h2>
+    <p class="nota">
+        La consulta está en <code>Controllers/AdminController.cs</code>, acción <code>Consulta</code>.
+        Cambia el <code>Where</code> (filtrar), el <code>Select</code> (columnas y sus nombres) o el
+        <code>OrderBy</code> (orden), guarda y recarga: la tabla toma sola los nombres nuevos y abajo
+        ves el SQL que generó Entity Framework.
+    </p>
+</section>
+
+<section class="tarjeta">
+    <h2 class="subtitulo">Resultado · @Model.Filas.Count @(Model.Filas.Count == 1 ? "fila" : "filas")</h2>
+    @if (Model.Filas.Count == 0)
+    {
+        <p class="nota">La consulta no devolvió filas. Prueba con un filtro menos estricto.</p>
+    }
+    else
+    {
+        <div class="tabla-consulta">
+            <table>
+                <thead>
+                    <tr>
+                        @foreach (var c in Model.Columnas)
+                        {
+                            <th>@c</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var fila in Model.Filas)
+                    {
+                        <tr>
+                            @foreach (var valor in fila)
+                            {
+                                <td>@valor</td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+<section class="tarjeta">
+    <h2 class="subtitulo">El SQL que generó Entity Framework</h2>
+    <p class="nota">Lo saca <code>consulta.ToQueryString()</code>. Los valores van como parámetros (<code>@@p</code>), por eso no hay inyección SQL.</p>
+    <pre class="sql-consulta">@Model.Sql</pre>
+</section>
