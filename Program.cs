@@ -42,6 +42,14 @@ builder.Services.AddMemoryCache(o => o.SizeLimit = 500);
 // y dos trabajadores en segundo plano (AddHostedService) los mandan y revisan los recordatorios.
 builder.Services.AddSingleton<ColaCorreos>();
 builder.Services.AddScoped<IAvisos, Avisos>();
+
+// FACTORY de correos: le pides un TipoAviso y te entrega la plantilla que lo arma.
+// Registramos SOLAS todas las clases que cumplen IPlantillaAviso (las de Servicios/Avisos/Plantillas):
+// para agregar un correo nuevo basta con crear su clase; no hay que tocar esta lista (Open/Closed).
+builder.Services.AddSingleton<IFabricaAvisos, FabricaAvisos>();
+foreach (var plantilla in typeof(IPlantillaAviso).Assembly.GetTypes()
+             .Where(t => typeof(IPlantillaAviso).IsAssignableFrom(t) && t.IsClass && !t.IsAbstract))
+    builder.Services.AddSingleton(typeof(IPlantillaAviso), plantilla);
 builder.Services.AddHostedService<EnviadorCorreos>();
 builder.Services.AddHostedService<RecordatorioHangs>();
 

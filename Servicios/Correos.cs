@@ -159,16 +159,21 @@ namespace SecretParty.Servicios
         }
     }
 
-    // Arma los correos de cada situación y los deja en la cola.
+    // Recibe "qué pasó" desde los controladores y lo convierte en un correo en la cola.
+    // Ya NO sabe el texto de cada correo: se lo pide a la FÁBRICA, que le entrega la plantilla correcta
+    // (Servicios/Avisos/Plantillas/). Aquí solo queda lo que es IGUAL para todos: el diseño HTML,
+    // los links completos, Google Calendar y el .ics.
     // Scoped: lo piden los controladores en el constructor, como AlmacenFotos.
     public class Avisos : IAvisos
     {
         private readonly ColaCorreos _cola;
+        private readonly IFabricaAvisos _fabrica;
         private readonly string _urlBase;
 
-        public Avisos(ColaCorreos cola, IConfiguration config)
+        public Avisos(ColaCorreos cola, IFabricaAvisos fabrica, IConfiguration config)
         {
             _cola = cola;
+            _fabrica = fabrica;
             // Los correos necesitan links completos (https://...). Fuera de una petición no sabemos el dominio,
             // así que viene de la configuración: App:UrlBase.
             _urlBase = (config["App:UrlBase"] ?? "https://secretparty.runasp.net").TrimEnd('/');
@@ -176,79 +181,40 @@ namespace SecretParty.Servicios
 
         private string Link(string ruta) => _urlBase + ruta;
 
-        // ---------- las situaciones ----------
+        // ---------- las situaciones (lo que llaman los controladores, no cambió) ----------
 
-        // Al crear la cuenta
         public void Bienvenida(Usuario u) =>
-            Mandar(u, "🍸 Bienvenida a Secret Party",
-                "¡Ya eres parte de Secret Party!",
-                new[]
-                {
-                    "Aquí encuentras hangs cerca de ti: fiestas, cenas, karaokes y planes secretos.",
-                    "En los públicos entras al instante. En los privados, el anfitrión te acepta y recién ahí ves la dirección.",
-                    "Te vamos a avisar por aquí cuando te acepten en un hang y un día antes de cada fiesta."
-                },
-                ("Buscar hangs", Link("/Eventos")));
+            Enviar(TipoAviso.Bienvenida, new DatosAviso(u));
 
-        // Al ANFITRIÓN: alguien pidió entrar a su hang privado
         public void NuevaSolicitud(Evento e, Usuario anfitrion, Usuario invitado, string? mensaje) =>
-            Mandar(anfitrion, $"💌 {invitado.NombreUsuario} quiere ir a «{e.Titulo}»",
-                $"{invitado.NombreUsuario} quiere ir a tu hang",
-                new[]
-                {
-                    $"Pidió entrar a «{e.Titulo}» ({Fechas.Larga(e.FechaHora)}).",
-                    string.IsNullOrEmpty(mensaje) ? "" : $"Te escribió: “{mensaje}”"
-                },
-                ("Ver solicitudes", Link("/Eventos/Solicitudes")));
+            Enviar(TipoAviso.NuevaSolicitud, new DatosAviso(anfitrion, e, Otro: invitado, Mensaje: mensaje));
 
-        // Al ANFITRIÓN: alguien se unió a su hang público
         public void NuevoInvitado(Evento e, Usuario anfitrion, Usuario invitado) =>
-            Mandar(anfitrion, $"🎉 {invitado.NombreUsuario} se unió a «{e.Titulo}»",
-                $"{invitado.NombreUsuario} se apuntó a tu hang",
-                new[] { $"Ya está en la lista de «{e.Titulo}» ({Fechas.Larga(e.FechaHora)})." },
-                ("Ver quiénes van", Link($"/Eventos/Detalle/{e.Id}")));
+            Enviar(TipoAviso.NuevoInvitado, new DatosAviso(anfitrion, e, Otro: invitado));
 
-        // Al INVITADO: lo aceptaron. Aquí SÍ va la dirección, porque ya tiene permiso de verla.
-        // Lleva el botón de Google Calendar y el .ics adjunto.
         public void Aceptado(Evento e, Usuario invitado) =>
-            Mandar(invitado, $"✅ ¡Estás dentro de «{e.Titulo}»!",
-                "¡Te aceptaron! 🎉",
-                new[]
-                {
-                    $"Ya eres parte de «{e.Titulo}».",
-                    $"Cuándo: {Fechas.Larga(e.FechaHora)}",
-                    $"Dónde: {e.Direccion} ({e.Zona})",
-                    "Es un secret party: no compartas la dirección 🤫"
-                },
-                ("Ver el hang", Link($"/Eventos/Detalle/{e.Id}")),
-                calendario: e);
+            Enviar(TipoAviso.Aceptado, new DatosAviso(invitado, e));
 
-        // A los INVITADOS: el anfitrión canceló
         public void Cancelado(Evento e, Usuario invitado) =>
-            Mandar(invitado, $"😢 Se canceló «{e.Titulo}»",
-                "Este hang se canceló",
-                new[] { $"El anfitrión canceló «{e.Titulo}», que era el {Fechas.Larga(e.FechaHora)}.", "¡Hay más hangs esperándote!" },
-                ("Buscar otros hangs", Link("/Eventos")));
+            Enviar(TipoAviso.Cancelado, new DatosAviso(invitado, e));
 
-        // A TODOS (anfitrión y aceptados), un día antes: "no te olvides"
         public void Recordatorio(Evento e, Usuario u, bool esAnfitrion) =>
-            Mandar(u, $"⏰ No te olvides: «{e.Titulo}» es mañana",
-                esAnfitrion ? "Tu hang es mañana ✨" : "¡No te olvides de tu fiesta! 🪩",
-                new[]
-                {
-                    esAnfitrion ? $"«{e.Titulo}» está a la vuelta de la esquina." : $"Te esperan en «{e.Titulo}».",
-                    $"Cuándo: {Fechas.Larga(e.FechaHora)}",
-                    $"Dónde: {e.Direccion} ({e.Zona})"
-                },
-                ("Ver el hang", Link($"/Eventos/Detalle/{e.Id}")),
-                calendario: e);
+            Enviar(TipoAviso.Recordatorio, new DatosAviso(u, e, EsAnfitrion: esAnfitrion));
 
-        // ---------- cómo se arma cada correo ----------
+        // 1. la fábrica entrega la plantilla de ese tipo   2. la plantilla arma el contenido   3. aquí se le pone el diseño
+        private void Enviar(TipoAviso tipo, DatosAviso datos)
+        {
+            if (datos.Para == null || string.IsNullOrWhiteSpace(datos.Para.Email)) return;
+            var contenido = _fabrica.Crear(tipo).Armar(datos);
+            Mandar(datos.Para, contenido.Asunto, contenido.Titulo, contenido.Parrafos,
+                   (contenido.TextoBoton, Link(contenido.RutaBoton)), contenido.Calendario);
+        }
 
-        private void Mandar(Usuario? para, string asunto, string titulo, IEnumerable<string> parrafos,
+        // ---------- cómo se arma cada correo (el diseño, igual para todos) ----------
+
+        private void Mandar(Usuario para, string asunto, string titulo, IEnumerable<string> parrafos,
                             (string Texto, string Url) boton, Evento? calendario = null)
         {
-            if (para == null || string.IsNullOrWhiteSpace(para.Email)) return;
             var lineas = parrafos.Where(p => !string.IsNullOrWhiteSpace(p)).ToList();
 
             // Si el correo es de un hang, sumamos Google Calendar (botón) y el .ics (adjunto)
